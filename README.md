@@ -1,4 +1,4 @@
-# ![Instagram Agent — CLI and MCP server](docs/banner.svg)
+# [![Instagram Agent — CLI and MCP server by @natan.gguf](docs/banner.svg)](https://www.instagram.com/natan.gguf/)
 
 **Instagram Agent** is a zero-dependency CLI and MCP server for Instagram research. Search public posts by hashtag, download carousel images and captions, and track follower changes. Use JSON in your own scripts or inspect slides in Claude Code, Codex, and Cursor.
 

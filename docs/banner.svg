@@ -23,11 +23,19 @@
   </defs>
   <rect width="1280" height="304" rx="20" fill="url(#night)"/>
   <path d="M735 0H1260Q1280 0 1280 20V284Q1280 304 1260 304H735Z" fill="url(#grid)"/>
-  <g transform="translate(67 75)">
+  <g transform="translate(67 46)">
     <path d="M0 0L12 10 0 20M18 20H31" fill="none" stroke="#ff8f76" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
     <text x="52" y="18" fill="#e3d5f4" font-family="Consolas,monospace" font-weight="bold" font-size="22" letter-spacing="3">CLI + MCP SERVER</text>
   </g>
-  <text x="60" y="206" fill="#fffaf5" font-family="Arial,Helvetica,sans-serif" font-size="88" font-weight="bold" letter-spacing="-4">Instagram <tspan fill="url(#type)">Agent</tspan></text>
+  <text x="60" y="171" fill="#fffaf5" font-family="Arial,Helvetica,sans-serif" font-size="88" font-weight="bold" letter-spacing="-4">Instagram <tspan fill="url(#type)">Agent</tspan></text>
+  <g transform="translate(66 220)">
+    <g fill="none" stroke="url(#rim)" stroke-width="3.2">
+      <rect x="1.6" y="1.6" width="30.8" height="30.8" rx="9"/>
+      <circle cx="17" cy="17" r="7.25"/>
+    </g>
+    <circle cx="26" cy="8" r="2" fill="#ff93a0"/>
+    <text x="48" y="28" fill="#fff4ee" font-family="Arial,Helvetica,sans-serif" font-size="34" font-weight="bold" letter-spacing="-.7">@natan.gguf</text>
+  </g>
   <!-- Original carousel: https://www.instagram.com/p/DhgSz2okw_E/ -->
   <g transform="translate(823 158) rotate(-8) scale(0.74) translate(-104 -130)">
     <rect x="-5" y="-5" width="218" height="270" rx="23" fill="#171222"/>
