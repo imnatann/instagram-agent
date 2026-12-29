@@ -12,7 +12,7 @@ You'll need **Node.js 20+**, npm, and Git. Try this public carousel without an I
 npx -y github:imnatann/instagram-agent post DhgSz2okw_E --download ./carousel
 ```
 
-The command prints [the post](https://www.instagram.com/p/DhgSz2okw_E/) as JSON and saves seven numbered images. The manifest pairs each slide with its file path and includes the post caption, hashtags, and engagement counts.
+This downloads [@natan.gguf’s carousel](https://www.instagram.com/p/DhgSz2okw_E/) featured in the banner. The CLI prints the post as JSON and saves seven numbered images. The manifest pairs each slide with its file path and includes the post caption, hashtags, and engagement counts.
 
 ```text
 carousel/
