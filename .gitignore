@@ -1,0 +1,9 @@
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+# Never commit cookies or session tokens
+cookies.txt
+instagram-cookies.txt
+*.cookie
+.env

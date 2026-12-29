@@ -1,0 +1,36 @@
+{
+  "name": "instagram-agent",
+  "version": "1.0.0",
+  "description": "Harness-agnostic Instagram analysis and engagement toolkit: CLI + MCP server for profile feeds, niche discovery, captions/images, tracking, and safe comments.",
+  "type": "module",
+  "bin": {
+    "instagram-agent": "bin/instagram-agent.mjs",
+    "instagram-mcp": "bin/instagram-mcp.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "test",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/ig_test.mjs",
+    "mcp": "node bin/instagram-mcp.mjs",
+    "start": "node bin/instagram-agent.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "instagram",
+    "mcp",
+    "model-context-protocol",
+    "agent",
+    "cli",
+    "scraping",
+    "social-media"
+  ],
+  "license": "MIT"
+}
