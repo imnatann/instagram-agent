@@ -14,6 +14,7 @@ import {
   writeJson,
   parseUsername,
 } from "./ig_core.mjs";
+import { downloadPostAssets } from "./ig_video.mjs";
 
 async function posts(session, username, limit = 12) {
   const out = [];
@@ -34,7 +35,12 @@ async function posts(session, username, limit = 12) {
     if (!conn) break;
     for (const { node: n } of conn.edges ?? []) {
       if (out.length >= limit) break;
-      const m = n.product_type === "carousel_container" ? await fetchPostDetail(n.code, { session }) : normalizeMedia(n);
+      const needsDetail =
+        n.product_type === "carousel_container" ||
+        Number(n.media_type) === 2 ||
+        n.product_type === "clips" ||
+        n.product_type === "igtv";
+      const m = needsDetail ? await fetchPostDetail(n.code, { session }) : normalizeMedia(n);
       out.push({
         code: m.code,
         url: m.url || `${IG_ORIGIN}/p/${m.code}/`,
@@ -80,6 +86,18 @@ if (limitArg >= 0) {
 const dlArg = rest.indexOf("--download");
 const downloadDir =
   dlArg >= 0 && rest[dlArg + 1] && !rest[dlArg + 1].startsWith("--") ? rest[dlArg + 1] : `ig_feed_${username}`;
+const noVideo = rest.includes("--no-video");
+const noTranscript = rest.includes("--no-transcript");
+let frames = 6;
+const framesIdx = rest.indexOf("--frames");
+if (framesIdx >= 0) {
+  const n = Number(rest[framesIdx + 1]);
+  if (!Number.isInteger(n) || n < 1 || n > 12) {
+    console.error("invalid --frames value (1-12)");
+    process.exit(2);
+  }
+  frames = n;
+}
 
 try {
   const { session, profile: p } = await fetchProfile(username);
@@ -103,11 +121,7 @@ try {
       result.profile.profile_pic = await download(p.profile_pic_url, path.join(downloadDir, "profile.jpg"));
     }
     for (const post of result.posts) {
-      for (const s of post.slides ?? []) {
-        if (!s.image) continue;
-        const name = post.slides.length > 1 ? `slide-${String(s.index).padStart(2, "0")}-${s.code}.jpg` : `${post.code}.jpg`;
-        s.local = await download(s.image, path.join(downloadDir, name));
-      }
+      await downloadPostAssets(post, downloadDir, { video: !noVideo, frames, transcribe: !noTranscript });
     }
     await writeJson(path.join(downloadDir, "manifest.json"), result);
   }

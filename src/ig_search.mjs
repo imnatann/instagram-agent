@@ -8,9 +8,11 @@ import {
   getSeen,
   markSeen,
   download,
+  fetchPostDetail,
 } from "./ig_core.mjs";
 
-const USAGE = "usage: node ig_search.mjs <keyword|#tag|url> [--limit N] [--download [dir]] [--new-only] [--mark-seen]";
+const USAGE =
+  "usage: node ig_search.mjs <keyword|#tag|url> [--limit N] [--download [dir]] [--new-only] [--mark-seen] [--frames N] [--no-video] [--no-transcript]";
 
 const argv = process.argv.slice(2);
 const positional = [];
@@ -19,6 +21,9 @@ let downloadDir = null;
 let doDownload = false;
 let newOnly = false;
 let doMarkSeen = false;
+let frames = 6;
+let video = true;
+let transcribe = true;
 
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
@@ -36,6 +41,17 @@ for (let i = 0; i < argv.length; i++) {
     newOnly = true;
   } else if (a === "--mark-seen") {
     doMarkSeen = true;
+  } else if (a === "--frames") {
+    const n = Number(argv[++i]);
+    if (!Number.isInteger(n) || n < 1 || n > 12) {
+      console.error(`invalid --frames value (1-12)\n${USAGE}`);
+      process.exit(2);
+    }
+    frames = n;
+  } else if (a === "--no-video") {
+    video = false;
+  } else if (a === "--no-transcript") {
+    transcribe = false;
   } else if (a.startsWith("-")) {
     console.error(`unknown option: ${a}\n${USAGE}`);
     process.exit(2);
@@ -67,6 +83,24 @@ try {
   if (doDownload) {
     const dir = downloadDir || `ig_search_${result.keyword}`;
     for (const post of result.posts) {
+      const isVideo = /video/i.test(String(post.typename || ""));
+      if (isVideo && video) {
+        try {
+          const detail = await fetchPostDetail(post.code, { downloadDir: dir, video: true, frames, transcribe });
+          Object.assign(post, {
+            media_type: detail.media_type,
+            product_type: detail.product_type,
+            is_video: detail.is_video,
+            video_url: detail.video_url,
+            slides: detail.slides,
+            local: detail.slides?.[0]?.local || null,
+            video: detail.slides?.[0]?.video || null,
+          });
+          continue;
+        } catch (err) {
+          process.stderr.write(`video detail failed ${post.code}: ${err?.message || err}\n`);
+        }
+      }
       if (!post.image) continue;
       post.local = await download(post.image, path.join(dir, `${post.code}.jpg`));
     }

@@ -1,6 +1,6 @@
 ---
 name: instagram-agent
-description: Research public Instagram profiles and posts, find niche-relevant posts to engage with, read captions and images, rank candidates, and draft or post guarded comments. Use when the user asks about an Instagram profile URL/username, niche growth, Instagram post analysis, or comments.
+description: Research public Instagram profiles and posts, find niche-relevant posts to engage with, read captions, images, and videos (sampled frames + audio transcript), rank candidates, and draft or post guarded comments. Use when the user asks about an Instagram profile URL/username, niche growth, Instagram post/reel analysis, or comments.
 ---
 
 # Instagram Agent
@@ -21,7 +21,15 @@ instagram-agent <command> ...
 ```bash
 instagram-agent feed <profile-url-or-username> --limit 12 --download
 ```
-Returns profile bio/followers, posts, captions, engagement, and downloaded slide images (paths in `slides[].local.file`). Read the images (`read` tool) to describe visual content.
+Returns profile bio/followers, posts, captions, engagement, and downloaded slide images (paths in `slides[].local.file`). For videos it also downloads the MP4 and returns `slides[].video.frames[]` (JPEG paths + `time_sec`) and `slides[].video.transcript` when `instagram-agent setup` has installed ffmpeg + whisper.cpp. Read the images/frames (`read` tool) to describe visual content and use the transcript for spoken content.
+
+If `slides[].video.status` or `transcription.status` is `no_ffmpeg`/`no_whisper`/`no_model`, run `instagram-agent setup` once (or set `IG_FFMPEG`, `IG_WHISPER_CMD`, `IG_WHISPER_MODEL`).
+
+### Analyze a video post or reel
+```bash
+instagram-agent post <reel-url-or-shortcode> --download <dir> --frames 6
+```
+Returns poster, sampled frames (`slides[0].video.frames`), duration, audio info, and transcript (`slides[0].video.transcript`). MCP `instagram_post` returns the frames as `image` blocks automatically. Use `--no-transcript` for frames only, `--no-video` for poster only, `--frames 1-12` to control sampling.
 
 ### Find niche posts to comment on
 ```bash
@@ -62,5 +70,6 @@ Use before authenticated actions to verify cookies/session and write guards.
 ## Notes
 - Logged-out features need no cookies: feed, search, post, niche, tracking snapshots, health (shows authenticated=false).
 - Private/age-gated content and comments need valid Instagram session cookies.
+- Video analysis requires optional ffmpeg + whisper.cpp installed by `instagram-agent setup`; check with `instagram-agent health` (`video.ready`).
 - Comment text must be short (1–2200 chars), specific to the post caption/image, not generic.
 - Respect Instagram's terms; automation carries account risk.

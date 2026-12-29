@@ -6,6 +6,7 @@ import {
   checkCommentRate,
   writesDisabled,
 } from "./ig_core.mjs";
+import { videoCapabilities } from "./ig_video.mjs";
 
 async function main() {
   const strict = process.argv.includes("--strict");
@@ -23,6 +24,7 @@ async function main() {
     writesDisabled: null,
     rate: null,
     cookieFile: auth.path,
+    video: videoCapabilities(),
   };
 
   let session = null;

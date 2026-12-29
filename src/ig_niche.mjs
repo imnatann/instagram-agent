@@ -12,9 +12,10 @@ import {
   parseKeyword,
   nowIso,
 } from "./ig_core.mjs";
+import { downloadPostAssets, clampFrames } from "./ig_video.mjs";
 
-const BOOLEAN_FLAGS = new Set(["new-only", "no-mark-seen"]);
-const VALUE_FLAGS = new Set(["keywords", "limit", "max-age-days", "min-likes", "exclude"]);
+const BOOLEAN_FLAGS = new Set(["new-only", "no-mark-seen", "no-video", "no-transcript"]);
+const VALUE_FLAGS = new Set(["keywords", "limit", "max-age-days", "min-likes", "exclude", "frames"]);
 
 function parseArgs(argv) {
   const opts = {
@@ -27,6 +28,9 @@ function parseArgs(argv) {
     newOnly: false,
     noMarkSeen: false,
     download: null,
+    noVideo: false,
+    noTranscript: false,
+    frames: 6,
   };
   for (let i = 0; i < argv.length; i++) {
     const tok = argv[i];
@@ -57,7 +61,9 @@ function parseArgs(argv) {
         value = true;
       }
       if (name === "new-only") opts.newOnly = value;
-      else opts.noMarkSeen = value;
+      else if (name === "no-mark-seen") opts.noMarkSeen = value;
+      else if (name === "no-video") opts.noVideo = value;
+      else if (name === "no-transcript") opts.noTranscript = value;
       continue;
     }
     if (VALUE_FLAGS.has(name)) {
@@ -72,6 +78,7 @@ function parseArgs(argv) {
       else if (name === "limit") opts.limit = value;
       else if (name === "max-age-days") opts.maxAgeDays = value;
       else if (name === "min-likes") opts.minLikes = value;
+      else if (name === "frames") opts.frames = value;
       continue;
     }
     throw new Error(`unknown option: --${name}`);
@@ -102,6 +109,12 @@ function parseArgs(argv) {
     .map((u) => u.trim().replace(/^@/, "").toLowerCase())
     .filter(Boolean);
   opts.exclude = [...new Set(opts.exclude)];
+
+  const framesNum = Number(opts.frames);
+  if (!Number.isInteger(framesNum) || framesNum < 1 || framesNum > 12) {
+    throw new Error("--frames must be an integer between 1 and 12");
+  }
+  opts.frames = clampFrames(framesNum);
 
   return opts;
 }
@@ -232,10 +245,15 @@ async function main() {
   if (opts.download) {
     const dir = opts.download;
     await mapWithConcurrency(posts, 4, async (post) => {
-      if (!post.image) return;
       try {
-        const file = path.join(dir, `${post.code}.jpg`);
-        post.local = await download(post.image, file);
+        await downloadPostAssets(post, dir, {
+          video: !opts.noVideo,
+          frames: opts.frames,
+          transcribe: !opts.noTranscript,
+        });
+        const firstSlide = post.slides?.[0];
+        post.local = firstSlide?.local || (post.image ? await download(post.image, path.join(dir, `${post.code}.jpg`)) : null);
+        if (firstSlide?.video) post.video = firstSlide.video;
       } catch (err) {
         failedDownloads.add(post.code);
         process.stderr.write(`download failed ${post.code}: ${err?.message || err}\n`);

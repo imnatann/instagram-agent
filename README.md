@@ -64,6 +64,33 @@ The first command returns the bio, follower count, and following count. The seco
 
 With `--download`, `search` and `niche` save one preview image per post at `local.file`. Use `post` or `feed` for the full carousel.
 
+### Analyze videos (reels, clips, carousel video slides)
+
+A video post or reel is downloaded as MP4, sampled into frames with `ffmpeg`, and its audio is transcribed with `whisper.cpp`. The result includes `slides[].video.frames[]` (JPEG paths + timestamps), `slides[].video.transcript`, `duration_sec`, and `transcription.status`.
+
+```bash
+# One-time install of optional ffmpeg + whisper.cpp + model into the cache dir
+instagram-agent setup
+instagram-agent setup --check          # report capability paths without installing
+
+# Video analysis runs automatically when --download is used
+instagram-agent post DV79WToDXwb --download ./reel --frames 6
+instagram-agent post https://www.instagram.com/reel/DV79WToDXwb/ --download ./reel --no-transcript
+instagram-agent feed someuser --limit 5 --download ./feed --frames 4
+```
+
+Options (available on `post`, `feed`, `search`, `niche` and their MCP tools):
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--frames N` | `6` | Frames sampled per video (1–12; capped at 12 in MCP) |
+| `--no-video` | video on | Download poster/slides only, skip MP4 and analysis |
+| `--no-transcript` | transcript on | Extract frames but skip audio transcription |
+
+Without `setup`, video posts still download their poster image and JSON metadata, and `slides[].video.status` is `no_ffmpeg` or `no_whisper` with a hint. Set `IG_FFMPEG`, `IG_WHISPER_CMD`, or `IG_WHISPER_MODEL` to reuse binaries/models you already have. macOS users without a prebuilt whisper archive can `brew install whisper-cpp` and set `IG_WHISPER_CMD=whisper-cli`.
+
+MCP `instagram_post`, `instagram_feed`, `instagram_search` (with `include_images: true`), and `instagram_niche` (with `include_images: true`) return the sampled video frames as `image` content blocks alongside the poster. The transcript is in the JSON text block.
+
 ### Track follower changes
 
 ```bash
@@ -138,7 +165,7 @@ Once connected, try this prompt with a client that can read images.
 | `instagram_track` | `{"action": "report", "username": "natan.gguf"}` |
 | `instagram_health` | `{}` |
 
-- **Images** — Feed and post tools return up to 20 images per call by default. Set `include_images: false` for text only. Feed still downloads images locally. Search and niche return text unless you set `include_images: true`.
+- **Images** — Feed and post tools return up to 24 images per call by default (slides, posters, and sampled video frames). Set `include_images: false` for text only. Search and niche return text unless you set `include_images: true`. Video options: `include_video` (default `true`), `include_transcript` (default `true`), `frames` (default `6`, max `12`).
 - **History** — Both search tools default to `mark_seen: false` over MCP. Use `mark_seen: true` to record results and `new_only: true` to skip recorded posts.
 
 If your client supports skills, copy [the Instagram skill](skills/instagram/SKILL.md) into its skills directory as `instagram-agent/SKILL.md`.
@@ -173,6 +200,10 @@ Review the post and exact text before adding `--confirm` to the preview command 
 | `IG_MIN_COMMENT_DELAY_MS` | `60000` | Minimum delay between attempts in milliseconds |
 | `IG_COMMENT_DOC_ID` | Unset | Optional GraphQL mutation ID for posting comments |
 | `IG_ORIGIN` | `https://www.instagram.com` | Test server override. Use mock cookies only. |
+| `IG_CACHE_DIR` | `~/.omp/agent/cache/instagram-feed` | Override local cache, downloads, and optional tool directory |
+| `IG_FFMPEG` | Auto | Path to an existing `ffmpeg` binary |
+| `IG_WHISPER_CMD` | Auto | Path to an existing `whisper-cli` / `main` binary |
+| `IG_WHISPER_MODEL` | Auto | Path to an existing whisper.cpp `ggml-*.bin` model |
 
 Local state lives in `~/.omp/agent/cache/instagram-feed/`. This includes `seen.json`, `tracking/`, MCP `downloads/`, and the following write controls.
 
@@ -182,7 +213,9 @@ Local state lives in `~/.omp/agent/cache/instagram-feed/`. This includes `seen.j
 
 ### Troubleshooting
 
-Run `instagram-agent health` to check connectivity, cookie detection, and write limits. An `authenticated` value of `true` means a session cookie was found. Instagram may still reject an expired session.
+Run `instagram-agent health` to check connectivity, cookie detection, write limits, and a `video` section with ffmpeg/whisper/model paths and `ready`. An `authenticated` value of `true` means a session cookie was found. Instagram may still reject an expired session.
+
+For video issues, run `instagram-agent setup --check`. If `ready` is `false`, run `instagram-agent setup` or set the `IG_FFMPEG` / `IG_WHISPER_CMD` / `IG_WHISPER_MODEL` overrides. `transcription.status` reports `ok`, `no_ffmpeg`, `no_whisper`, `no_model`, `disabled`, or `error`.
 
 If public requests fail, check `bootstrapStatus` and `graphqlError`. Instagram can restrict logged-out access or change its web endpoints. The query IDs and web revision are in [`src/ig_core.mjs`](src/ig_core.mjs).
 
@@ -195,7 +228,7 @@ node bin/instagram-agent.mjs help
 npm test
 ```
 
-The [tests](test/ig_test.mjs) check public posts live and simulate comment submission on a local server. To skip live checks, run `IG_TEST_OFFLINE=1 npm test` in Bash or set `$env:IG_TEST_OFFLINE = "1"` before `npm test` in PowerShell.
+The [tests](test/ig_test.mjs) check public posts live and simulate comment submission on a local server. To skip live checks, run `IG_TEST_OFFLINE=1 npm test` in Bash or set `$env:IG_TEST_OFFLINE = "1"` before `npm test` in PowerShell. The optional video tools (`ffmpeg` and `whisper.cpp`) are downloaded by `instagram-agent setup` into the cache directory, not npm dependencies.
 
 ## License
 

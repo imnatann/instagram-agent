@@ -7,6 +7,7 @@ import readline from "node:readline";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CACHE_ROOT, parseShortcode, parseUsername } from "./ig_core.mjs";
+import { mediaFilesFromPost, clampFrames } from "./ig_video.mjs";
 
 const SRC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.join(SRC_DIR, "..");
@@ -50,7 +51,7 @@ function safeName(value, fallback = "item") {
   return clean || fallback;
 }
 
-async function imagesFromFiles(files, max = 20) {
+async function imagesFromFiles(files, max = 24) {
   const content = [];
   const unique = [...new Set(files.filter(Boolean))];
   for (const file of unique.slice(0, max)) {
@@ -76,7 +77,9 @@ const TOOLS = [
       properties: {
         url: { type: "string", description: "Profile URL (https://www.instagram.com/<user>/) or username" },
         limit: { type: "integer", minimum: 1, maximum: 50, default: 12, description: "Max posts" },
-        include_images: { type: "boolean", default: true, description: "Return slide images as MCP image content blocks" },
+        include_images: { type: "boolean", default: true, description: "Return slide/video-frame images as MCP image content blocks" },
+        include_video: { type: "boolean", default: true, description: "Analyze videos (frames + audio transcript) when present" },
+        frames: { type: "integer", minimum: 1, maximum: 12, default: 6, description: "Video frames to sample per video" },
       },
       required: ["url"],
     },
@@ -92,7 +95,9 @@ const TOOLS = [
         limit: { type: "integer", minimum: 1, maximum: 50, default: 12 },
         new_only: { type: "boolean", default: false, description: "Exclude posts already seen in local cache" },
         mark_seen: { type: "boolean", default: false, description: "Record returned posts in seen cache" },
-        include_images: { type: "boolean", default: false, description: "Download and return images" },
+        include_images: { type: "boolean", default: false, description: "Download and return images / video frames" },
+        include_video: { type: "boolean", default: true, description: "Analyze video results when images are requested" },
+        frames: { type: "integer", minimum: 1, maximum: 12, default: 6 },
       },
       required: ["keyword"],
     },
@@ -105,7 +110,10 @@ const TOOLS = [
       type: "object",
       properties: {
         url: { type: "string", description: "Post URL or shortcode" },
-        include_images: { type: "boolean", default: true },
+        include_images: { type: "boolean", default: true, description: "Return slide/video-frame images as MCP image content blocks" },
+        include_video: { type: "boolean", default: true, description: "Analyze the video (sampled frames + audio transcript)" },
+        include_transcript: { type: "boolean", default: true, description: "Transcribe audio when whisper is installed" },
+        frames: { type: "integer", minimum: 1, maximum: 12, default: 6, description: "Video frames to sample" },
       },
       required: ["url"],
     },
@@ -125,6 +133,8 @@ const TOOLS = [
         new_only: { type: "boolean", default: false },
         mark_seen: { type: "boolean", default: false },
         include_images: { type: "boolean", default: false },
+        include_video: { type: "boolean", default: true },
+        frames: { type: "integer", minimum: 1, maximum: 12, default: 6 },
       },
       required: ["keywords"],
     },
@@ -183,10 +193,13 @@ async function callTool(name, args = {}) {
     const username = parseUsername(a.url);
     const limit = Math.min(50, Math.max(1, Math.floor(Number(a.limit ?? 12)) || 12));
     const dir = path.join(DOWNLOAD_ROOT, `feed-${safeName(username)}`);
-    const result = await runScript("ig_feed.mjs", [a.url, "--limit", String(limit), "--download", dir]);
+    const args = [a.url, "--limit", String(limit), "--download", dir];
+    if (a.include_video === false) args.push("--no-video");
+    if (Number.isInteger(Number(a.frames))) args.push("--frames", String(clampFrames(a.frames)));
+    const result = await runScript("ig_feed.mjs", args, 420000);
     const content = [{ type: "text", text: JSON.stringify(result, null, 2) }];
     if (a.include_images !== false) {
-      const files = (result.posts || []).flatMap((p) => (p.slides || []).map((s) => s.local?.file));
+      const files = (result.posts || []).flatMap((p) => mediaFilesFromPost(p));
       content.push(...(await imagesFromFiles(files)));
     }
     return { content };
@@ -200,10 +213,12 @@ async function callTool(name, args = {}) {
     if (a.new_only === true) args.push("--new-only");
     if (a.mark_seen === true) args.push("--mark-seen");
     if (includeImages) args.push("--download", path.join(DOWNLOAD_ROOT, `search-${safeName(a.keyword)}`));
-    const result = await runScript("ig_search.mjs", args);
+    if (a.include_video === false) args.push("--no-video");
+    if (Number.isInteger(Number(a.frames))) args.push("--frames", String(clampFrames(a.frames)));
+    const result = await runScript("ig_search.mjs", args, 420000);
     const content = [{ type: "text", text: JSON.stringify(result, null, 2) }];
     if (includeImages) {
-      content.push(...(await imagesFromFiles((result.posts || []).map((p) => p.local?.file))));
+      content.push(...(await imagesFromFiles((result.posts || []).flatMap((p) => mediaFilesFromPost(p)))));
     }
     return { content };
   }
@@ -215,11 +230,16 @@ async function callTool(name, args = {}) {
     if (includeImages) {
       const code = parseShortcode(a.url);
       args.push("--download", path.join(DOWNLOAD_ROOT, `post-${safeName(code)}`));
+    } else if (a.include_video !== false) {
+      args.push("--download", path.join(DOWNLOAD_ROOT, `post-${safeName(parseShortcode(a.url))}`));
     }
-    const result = await runScript("ig_post.mjs", args);
+    if (a.include_video === false) args.push("--no-video");
+    if (a.include_transcript === false) args.push("--no-transcript");
+    if (Number.isInteger(Number(a.frames))) args.push("--frames", String(clampFrames(a.frames)));
+    const result = await runScript("ig_post.mjs", args, 420000);
     const content = [{ type: "text", text: JSON.stringify(result, null, 2) }];
     if (includeImages) {
-      content.push(...(await imagesFromFiles((result.slides || []).map((s) => s.local?.file))));
+      content.push(...(await imagesFromFiles(mediaFilesFromPost(result))));
     }
     return { content };
   }
@@ -236,11 +256,13 @@ async function callTool(name, args = {}) {
     if (exclude) args.push("--exclude", exclude);
     if (a.new_only === true) args.push("--new-only");
     if (a.mark_seen !== true) args.push("--no-mark-seen");
+    if (a.include_video === false) args.push("--no-video");
+    if (Number.isInteger(Number(a.frames))) args.push("--frames", String(clampFrames(a.frames)));
     if (includeImages) args.push("--download", path.join(DOWNLOAD_ROOT, `niche-${safeName(keywords.split(",")[0])}`));
-    const result = await runScript("ig_niche.mjs", args);
+    const result = await runScript("ig_niche.mjs", args, 420000);
     const content = [{ type: "text", text: JSON.stringify(result, null, 2) }];
     if (includeImages) {
-      content.push(...(await imagesFromFiles((result.posts || []).map((p) => p.local?.file))));
+      content.push(...(await imagesFromFiles((result.posts || []).flatMap((p) => mediaFilesFromPost(p)))));
     }
     return { content };
   }

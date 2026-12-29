@@ -33,12 +33,15 @@ const {
   findMediaNode,
   getSeen,
   loadAuthCookies,
+  bestVideoVersion,
   normalizeMedia,
   parseKeyword,
   parseShortcode,
   parseUsername,
   writesDisabled,
 } = await import("../src/ig_core.mjs");
+
+const { clampFrames, parseDurationFromFfmpegStderr, videoCapabilities, mediaFilesFromPost } = await import("../src/ig_video.mjs");
 
 const OFFLINE = process.env.IG_TEST_OFFLINE === "1";
 const scriptDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
@@ -242,7 +245,10 @@ test("normalizeMedia", () => {
     code: "S1",
     pk: 11,
     media_type: 1,
+    product_type: null,
     image: "https://cdn.example/s1.jpg",
+    video_url: null,
+    is_video: false,
     caption: "first",
   });
   assert.deepEqual(m.slides[1], {
@@ -250,9 +256,14 @@ test("normalizeMedia", () => {
     code: "S2",
     pk: 12,
     media_type: 2,
+    product_type: null,
     image: "https://cdn.example/s2.jpg",
+    video_url: null,
+    is_video: true,
     caption: null,
   });
+  assert.equal(m.is_video, false);
+  assert.equal(m.video_url, null);
 
   const single = {
     code: "SINGLE1",
@@ -278,9 +289,79 @@ test("normalizeMedia", () => {
     code: "SINGLE1",
     pk: 2002,
     media_type: 1,
+    product_type: null,
     image: "https://cdn.example/one.jpg",
+    video_url: null,
+    is_video: false,
     caption: null,
   });
+  assert.equal(s.is_video, false);
+});
+
+test("video helpers: clampFrames and duration parser", () => {
+  assert.equal(clampFrames(undefined), 6);
+  assert.equal(clampFrames(0), 6);
+  assert.equal(clampFrames("abc"), 6);
+  assert.equal(clampFrames(3), 3);
+  assert.equal(clampFrames(99), 12);
+  assert.equal(parseDurationFromFfmpegStderr("  Duration: 00:01:23.45, start: 0.0"), 83.45);
+  assert.equal(parseDurationFromFfmpegStderr("no duration here"), null);
+  const caps = videoCapabilities();
+  assert.equal(typeof caps.ready, "boolean");
+  assert.equal(typeof mediaFilesFromPost({ slides: [{ local: { file: "a.jpg" }, video: { frames: [{ file: "f1.jpg" }] } }] }).length, "number");
+  assert.deepEqual(mediaFilesFromPost({ slides: [{ local: { file: "a.jpg" }, video: { frames: [{ file: "f1.jpg" }] } }] }), ["a.jpg", "f1.jpg"]);
+});
+
+test("bestVideoVersion picks highest resolution", () => {
+  const node = {
+    video_versions: [
+      { url: "https://cdn.example/lo.mp4", width: 360, height: 640 },
+      { url: "https://cdn.example/hi.mp4", width: 1080, height: 1920 },
+      { url: "https://cdn.example/mid.mp4", width: 720, height: 1280 },
+    ],
+  };
+  assert.equal(bestVideoVersion(node), "https://cdn.example/hi.mp4");
+  assert.equal(bestVideoVersion({ video_url: "https://cdn.example/fallback.mp4" }), "https://cdn.example/fallback.mp4");
+  assert.equal(bestVideoVersion({}), null);
+});
+
+test("normalizeMedia video post and carousel video slide", () => {
+  const video = normalizeMedia({
+    code: "VID1",
+    pk: 3003,
+    media_type: 2,
+    product_type: "clips",
+    display_uri: "https://cdn.example/poster.jpg",
+    video_versions: [
+      { url: "https://cdn.example/lo.mp4", width: 360, height: 640 },
+      { url: "https://cdn.example/hi.mp4", width: 1080, height: 1920 },
+    ],
+    caption: { text: "my reel #ai" },
+  });
+  assert.equal(video.is_video, true);
+  assert.equal(video.video_url, "https://cdn.example/hi.mp4");
+  assert.equal(video.slides[0].video_url, "https://cdn.example/hi.mp4");
+  assert.equal(video.slides[0].is_video, true);
+
+  const carousel = normalizeMedia({
+    code: "CVID",
+    pk: 4004,
+    media_type: 8,
+    display_uri: "https://cdn.example/cover.jpg",
+    carousel_media: [
+      { code: "CV1", pk: 41, media_type: 1, display_uri: "https://cdn.example/c1.jpg" },
+      {
+        code: "CV2",
+        pk: 42,
+        media_type: 2,
+        display_uri: "https://cdn.example/c2.jpg",
+        video_versions: [{ url: "https://cdn.example/c2.mp4", width: 720, height: 1280 }],
+      },
+    ],
+  });
+  assert.equal(carousel.slides[0].is_video, false);
+  assert.equal(carousel.slides[1].is_video, true);
+  assert.equal(carousel.slides[1].video_url, "https://cdn.example/c2.mp4");
 });
 
 test("findMediaNode and findCarouselMedia", () => {

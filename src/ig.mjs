@@ -10,12 +10,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const COMMANDS = {
   feed: { file: "ig_feed.mjs", desc: "Profile feed (images + captions, no login)", usage: "instagram-agent feed <username-or-url> [--limit N] [--profile-only] [--download [dir]]" },
   search: { file: "ig_search.mjs", desc: "Popular search: keyword/hashtag/url -> posts", usage: "instagram-agent search <keyword|#tag|url> [--limit N] [--download [dir]] [--new-only] [--mark-seen]" },
-  post: { file: "ig_post.mjs", desc: "Post detail + carousel slides", usage: "instagram-agent post <post-url-or-shortcode> [--download [dir]]" },
+  post: { file: "ig_post.mjs", desc: "Post detail + carousel slides + video analysis", usage: "instagram-agent post <post-url-or-shortcode> [--download [dir]] [--frames N] [--no-video] [--no-transcript]" },
   niche: { file: "ig_niche.mjs", desc: "Niche post finder: keywords -> scored, filtered ranking", usage: 'instagram-agent niche --keywords "ai engineering,localllm" [--limit 20] [--max-age-days 30]' },
   comments: { file: "ig_comments.mjs", desc: "Read comments for a post (authenticated)", usage: "instagram-agent comments <post-url-or-shortcode> [--limit N]" },
   comment: { file: "ig_comment.mjs", desc: "Post a comment (dry-run by default; --confirm writes)", usage: 'instagram-agent comment <post-url-or-shortcode> "<text>" [--confirm] [--dry-run]' },
   track: { file: "ig_track.mjs", desc: "Follower snapshot tracking + report", usage: "instagram-agent track <snapshot|report> ..." },
   health: { file: "ig_health.mjs", desc: "Cookie/session, GraphQL, write-guard and rate health check", usage: "instagram-agent health [--strict]" },
+  setup: { file: "ig_setup.mjs", desc: "Install optional video analysis deps (ffmpeg + whisper.cpp + model)", usage: "instagram-agent setup [--check] [--force]" },
   mcp: { file: "mcp.mjs", desc: "Run the MCP stdio server", usage: "instagram-agent mcp" },
 };
 

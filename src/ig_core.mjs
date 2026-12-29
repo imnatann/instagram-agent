@@ -8,7 +8,7 @@ export const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
 export const APP_ID = "936619743392459";
 export const IG_ORIGIN = process.env.IG_ORIGIN || "https://www.instagram.com";
-export const CACHE_ROOT = path.join(os.homedir(), ".omp", "agent", "cache", "instagram-feed");
+export const CACHE_ROOT = process.env.IG_CACHE_DIR || path.join(os.homedir(), ".omp", "agent", "cache", "instagram-feed");
 export const DEFAULT_COOKIE_FILE =
   process.env.IG_COOKIE_FILE || path.join(os.homedir(), ".omp", "agent", "secrets", "instagram-cookies.txt");
 export const KILL_SWITCH_FILE = path.join(CACHE_ROOT, "KILL_SWITCH");
@@ -518,25 +518,51 @@ export function findMediaNode(docs, code) {
   return found;
 }
 
+export function bestVideoVersion(node) {
+  if (!node) return null;
+  const versions = Array.isArray(node.video_versions) ? node.video_versions : [];
+  let best = null;
+  let bestArea = -1;
+  for (const v of versions) {
+    if (!v?.url) continue;
+    const area = (Number(v.width) || 0) * (Number(v.height) || 0);
+    if (area > bestArea) {
+      best = v;
+      bestArea = area;
+    }
+  }
+  return (best && best.url) || node.video_url || null;
+}
+
 export function normalizeMedia(n) {
   const caption = n.caption?.text ?? n.accessibility_caption ?? null;
   const takenAt = n.taken_at ? new Date(Number(n.taken_at) * 1000).toISOString() : null;
+  const rootVideoUrl = bestVideoVersion(n);
   const slides = Array.isArray(n.carousel_media)
-    ? n.carousel_media.map((c, i) => ({
-        index: i + 1,
-        code: c.code,
-        pk: c.pk,
-        media_type: Number(c.media_type),
-        image: c.display_uri,
-        caption: c.caption?.text ?? null,
-      }))
+    ? n.carousel_media.map((c, i) => {
+        const videoUrl = bestVideoVersion(c);
+        return {
+          index: i + 1,
+          code: c.code,
+          pk: c.pk,
+          media_type: Number(c.media_type),
+          product_type: c.product_type ?? null,
+          image: c.display_uri,
+          video_url: videoUrl,
+          is_video: !!(videoUrl || Number(c.media_type) === 2),
+          caption: c.caption?.text ?? null,
+        };
+      })
     : [
         {
           index: 1,
           code: n.code,
           pk: n.pk,
           media_type: Number(n.media_type),
+          product_type: n.product_type ?? null,
           image: n.display_uri,
+          video_url: rootVideoUrl,
+          is_video: !!(rootVideoUrl || Number(n.media_type) === 2 || n.product_type === "clips"),
           caption: null,
         },
       ];
@@ -550,6 +576,8 @@ export function normalizeMedia(n) {
     caption,
     hashtags: extractHashtags(caption),
     image: n.display_uri,
+    video_url: rootVideoUrl,
+    is_video: !!(rootVideoUrl || Number(n.media_type) === 2 || n.product_type === "clips"),
     media_type: Number(n.media_type),
     product_type: n.product_type ?? null,
     like_count: n.like_count ?? null,
@@ -561,7 +589,10 @@ export function normalizeMedia(n) {
   };
 }
 
-export async function fetchPostDetail(code, { session = null, downloadDir = null } = {}) {
+export async function fetchPostDetail(
+  code,
+  { session = null, downloadDir = null, video = true, frames = 6, transcribe = true } = {},
+) {
   const shortcode = parseShortcode(code);
   const { res, html } = await fetchHtml(`${IG_ORIGIN}/p/${shortcode}/`, session);
   if (res.status !== 200) throw new IgError(`post ${shortcode}: HTTP ${res.status}`, { code: "http_error", status: res.status });
@@ -570,10 +601,8 @@ export async function fetchPostDetail(code, { session = null, downloadDir = null
   if (!node) throw new IgError(`post ${shortcode}: media data not found in page (may be private/deleted)`, { code: "not_found" });
   const media = normalizeMedia(node);
   if (downloadDir) {
-    for (const s of media.slides) {
-      const name = media.slides.length > 1 ? `slide-${String(s.index).padStart(2, "0")}-${s.code}.jpg` : `${media.code}.jpg`;
-      s.local = await download(s.image, path.join(downloadDir, name));
-    }
+    const { downloadPostAssets } = await import("./ig_video.mjs");
+    await downloadPostAssets(media, downloadDir, { video, frames, transcribe });
   }
   return media;
 }
