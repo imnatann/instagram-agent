@@ -1,108 +1,95 @@
-# instagram-agent
+# ![Instagram Agent — CLI and MCP server](docs/banner.svg)
 
-Harness-agnostic Instagram research and growth toolkit: a zero-dependency **CLI** and **MCP stdio server** for public profile feeds, niche post discovery, captions + carousel images, comment reading, guarded commenting, and growth tracking.
+**Instagram Agent** is a zero-dependency CLI and MCP server for Instagram research. Search public posts by hashtag, download carousel images and captions, and track follower changes. Use JSON in your own scripts or inspect slides in Claude Code, Codex, and Cursor.
 
-Works with any harness that can run a shell command or speak MCP (omp, Claude Code/Desktop, Codex, Cursor, etc.).
+[Quick start](#quick-start) · [CLI examples](#cli-examples) · [MCP setup](#set-up-the-instagram-mcp-server) · [Comments](#comments) · [Configuration](#configuration) · [MIT license](LICENSE)
 
-## Features
+## Quick start
 
-- **Profile feed** — bio/profile data, posts, captions, hashtags, engagement, carousel slides, image downloads + `manifest.json`.
-- **Keyword/hashtag search** — Instagram popular-search posts, pagination, related keywords, descriptions.
-- **Post detail** — likes, comments, timestamp, hashtags, carousel slides, `commenting_disabled`.
-- **Niche finder** — multi-keyword search + detail enrichment + recency/engagement/relevance ranking; filters by age, likes, excluded authors, seen cache.
-- **Comments read** — authenticated, paginated comments.
-- **Guarded comment write** — dry-run by default, `--confirm` to post; kill switch, daily cap, minimum delay, attempt-before-POST, audit log.
-- **Tracking** — follower/following snapshots + deltas and comment audit summary.
-- **Health check** — auth/cookie state, GraphQL reachability, write guards, rate state.
-- **MCP server** — 8 tools for MCP-native harnesses; returns text + image content blocks so vision models can read feed images directly.
-
-## Install
-
-Requires Node.js 20+.
-
-### Direct from GitHub (no clone)
+You'll need **Node.js 20+**, npm, and Git. Try this public carousel without an Instagram login or API key.
 
 ```bash
-# CLI
-npx -y github:imnatann/instagram-agent feed natan.gguf --limit 5
-
-# MCP server (stdin/stdout)
-npx -y github:imnatann/instagram-agent mcp
+npx -y github:imnatann/instagram-agent post DhgSz2okw_E --download ./carousel
 ```
 
-### Global install
+The command prints [the post](https://www.instagram.com/p/DhgSz2okw_E/) as JSON and saves seven numbered images. The manifest pairs each slide with its file path and includes the post caption, hashtags, and engagement counts.
+
+```text
+carousel/
+├── manifest.json
+├── slide-01-DhgSzU8tdZw.jpg
+├── slide-02-DhgSzYlsftL.jpg
+│   …
+└── slide-07-DhgSzYfgiN9.jpg
+```
+
+Replace `DhgSz2okw_E` with a public post URL or shortcode. Install globally for the shorter commands below.
 
 ```bash
 npm install -g github:imnatann/instagram-agent
-instagram-agent feed natan.gguf --limit 5
-instagram-mcp          # or: instagram-agent mcp
-```
-
-### Local clone
-
-```bash
-git clone https://github.com/imnatann/instagram-agent.git
-cd instagram-agent
-npm link               # exposes instagram-agent and instagram-mcp
-npm test
-```
-
-## CLI usage
-
-```bash
 instagram-agent help
-instagram-agent feed <username|url> [--limit N] [--profile-only] [--download [dir]]
-instagram-agent search <keyword|#tag|url> [--limit N] [--download [dir]] [--new-only] [--mark-seen]
-instagram-agent post <post-url|shortcode> [--download [dir]]
-instagram-agent niche --keywords "ai engineering,localllm" [--limit 20] [--max-age-days 30] \
-  [--min-likes 0] [--exclude user1,user2] [--new-only] [--no-mark-seen] [--download [dir]]
-instagram-agent comments <post-url|shortcode> [--limit N]
-instagram-agent comment <post-url|shortcode> "<text>" [--confirm] [--dry-run]
-instagram-agent track snapshot <username>
-instagram-agent track report [username]
-instagram-agent health [--strict]
 ```
 
-All commands print JSON to stdout and errors to stderr. Downloads go to the given dir or a default local dir; image files are listed in the JSON under `local.file` (or `slides[].local.file`).
+## CLI examples
 
-## MCP setup
+### Search by hashtag and rank posts
 
-The server speaks newline-delimited JSON-RPC over stdio. Run it with `npx -y github:imnatann/instagram-agent mcp` (or globally installed `instagram-mcp` / `instagram-agent mcp`).
+Use `search` to see popular posts for one keyword or hashtag. Use `niche` to combine searches, remove duplicates, and rank the results.
 
-### omp (`~/.omp/agent/mcp.json`)
-
-```json
-{
-  "mcpServers": {
-    "instagram": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "github:imnatann/instagram-agent", "mcp"]
-    }
-  }
-}
+```bash
+instagram-agent search "#localllm" --limit 5
+instagram-agent niche --keywords "localllm,ollama" --max-age-days 7 --min-likes 25 --limit 10
 ```
 
-### Claude Code / Claude Desktop
+Here, `niche` selects up to ten posts from the past week with at least 25 likes and skips posts with comments disabled. Each result includes `matched_keywords` and a `score_breakdown` out of 100.
+
+| Signal | Max | How it works |
+| --- | ---: | --- |
+| Recency | 40 | Newer posts score higher within the age window. |
+| Engagement | 40 | Likes and comments count on a logarithmic scale, with more weight on comments. |
+| Relevance | 20 | Share of keywords found in the caption or hashtags. Here, each match earns 10 points. |
+
+Add `--exclude user1,user2` to skip authors or `--max-age-days 0` to remove the age cutoff.
+
+Use `--new-only` to skip posts in your local history. The CLI records `niche` results unless you pass `--no-mark-seen`. For `search`, opt in with `--mark-seen`.
+
+### Export a profile feed
+
+```bash
+instagram-agent feed natan.gguf --profile-only
+instagram-agent feed natan.gguf --limit 5 --download ./feed
+```
+
+The first command returns the bio, follower count, and following count. The second also saves the profile picture, post images, and a manifest. Use `posts[].slides[].local.file` to match each image to its post. For a single `post`, the path is `slides[].local.file`.
+
+With `--download`, `search` and `niche` save one preview image per post at `local.file`. Use `post` or `feed` for the full carousel.
+
+### Track follower changes
+
+```bash
+instagram-agent track snapshot natan.gguf
+instagram-agent track report natan.gguf
+```
+
+Run `snapshot` again later. The report compares the first and latest local snapshots. Its comment summary covers **all accounts** in the local audit log.
+
+## Set up the Instagram MCP server
+
+These clients start the local Model Context Protocol server over stdio using `npx`. A global install also provides `instagram-mcp` and `instagram-agent mcp`.
+
+<details>
+<summary><strong>Claude Code</strong></summary>
 
 ```bash
 claude mcp add instagram -- npx -y github:imnatann/instagram-agent mcp
 ```
 
-Or in `claude_desktop_config.json`:
+</details>
 
-```json
-{
-  "mcpServers": {
-    "instagram": {
-      "command": "npx",
-      "args": ["-y", "github:imnatann/instagram-agent", "mcp"]
-    }
-  }
-}
-```
+<details>
+<summary><strong>Codex</strong></summary>
 
-### Codex (`~/.codex/config.toml`)
+Add this entry to `~/.codex/config.toml`.
 
 ```toml
 [mcp_servers.instagram]
@@ -110,7 +97,16 @@ command = "npx"
 args = ["-y", "github:imnatann/instagram-agent", "mcp"]
 ```
 
-### Cursor (`.cursor/mcp.json`)
+</details>
+
+<details>
+<summary><strong>Claude Desktop, Cursor, and omp</strong></summary>
+
+Merge the `instagram` entry into `mcpServers` in your client's configuration file.
+
+- Claude Desktop uses `claude_desktop_config.json`.
+- Cursor uses `.cursor/mcp.json`.
+- omp uses `~/.omp/agent/mcp.json` with `"type": "stdio"` inside the `instagram` entry.
 
 ```json
 {
@@ -123,69 +119,84 @@ args = ["-y", "github:imnatann/instagram-agent", "mcp"]
 }
 ```
 
+</details>
+
+Once connected, try this prompt with a client that can read images.
+
+> Open Instagram post DhgSz2okw_E. Compare the seven slides with the caption. Which steps appear only in the images? Cite slide numbers.
+
 ### MCP tools
 
-`instagram_feed`, `instagram_search`, `instagram_post`, `instagram_niche`, `instagram_comments`, `instagram_comment`, `instagram_track`, `instagram_health`.
+| Tool | Example arguments |
+| --- | --- |
+| `instagram_feed` | `{"url": "natan.gguf", "limit": 3}` |
+| `instagram_search` | `{"keyword": "#localllm", "limit": 5}` |
+| `instagram_post` | `{"url": "DhgSz2okw_E"}` |
+| `instagram_niche` | `{"keywords": ["localllm", "ollama"], "max_age_days": 7}` |
+| `instagram_comments` | `{"url": "DhgSz2okw_E", "limit": 10}` |
+| `instagram_comment` | `{"url": "DhgSz2okw_E", "text": "How did you test it?", "confirm": false}` |
+| `instagram_track` | `{"action": "report", "username": "natan.gguf"}` |
+| `instagram_health` | `{}` |
 
-`instagram_feed` and `instagram_post` return slide images as MCP `image` content blocks by default (`include_images: false` to disable). `instagram_search`/`instagram_niche` default to text-only; set `include_images: true` to download and return images.
+- **Images** — Feed and post tools return up to 20 images per call by default. Set `include_images: false` for text only. Feed still downloads images locally. Search and niche return text unless you set `include_images: true`.
+- **History** — Both search tools default to `mark_seen: false` over MCP. Use `mark_seen: true` to record results and `new_only: true` to skip recorded posts.
 
-## Skills / agent instructions
+If your client supports skills, copy [the Instagram skill](skills/instagram/SKILL.md) into its skills directory as `instagram-agent/SKILL.md`.
 
-`skills/instagram/SKILL.md` is a portable skill file. Copy or symlink it into a skill-aware harness (e.g. `~/.omp/agent/skills/instagram-agent/`, `.claude/skills/instagram-agent/`). It instructs the agent to use the CLI/MCP tools for discovery, ranking, and guarded comments.
+## Comments
 
-## Authentication (optional, only for comments / private content)
-
-Logged-out discovery, search, post details, and images need no login. Reading/posting comments needs Instagram session cookies:
-
-```bash
-export IG_COOKIE_FILE=/path/to/instagram-cookies.txt   # or ~/.omp/agent/secrets/instagram-cookies.txt
-```
-
-Accepted formats:
-- JSON object `{ "sessionid": "...", "csrftoken": "...", "ds_user_id": "..." }`
-- JSON array of `{ "name", "value", "domain" }` (browser extension export)
-- Netscape `cookies.txt` (exported from a browser)
-- raw `Cookie:` header string
-
-Only cookies for `instagram.com` are loaded; cookie values are never printed. **Never commit cookie files** (`.gitignore` excludes common names).
-
-## Safety controls for posting
-
-- **Dry-run by default** — `instagram-agent comment ...` never writes unless `--confirm` / MCP `confirm: true`.
-- **Kill switch** — set `IG_DISABLE_WRITES=1`, or create `~/.omp/agent/cache/instagram-feed/KILL_SWITCH`.
-- **Rate limit** — `IG_MAX_COMMENTS_PER_DAY` (default 10) and `IG_MIN_COMMENT_DELAY_MS` (default 60000). Attempts are recorded before the request; corrupt rate state fails closed.
-- **Audit log** — append-only `~/.omp/agent/cache/instagram-feed/audit.jsonl` (success/failure, code, pk, text, error).
-- **Dedup** — `seen.json` remembers analyzed post codes; `--new-only` skips seen posts.
-- Instagram automation carries account-risk; keep volume low, write unique relevant comments, and review before posting.
-
-## Environment variables
-
-| Variable | Default | Meaning |
-|---|---|---|
-| `IG_COOKIE_FILE` | `~/.omp/agent/secrets/instagram-cookies.txt` | Cookie jar for authenticated actions |
-| `IG_DISABLE_WRITES` | unset | `1` disables all comment writes |
-| `IG_MAX_COMMENTS_PER_DAY` | `10` | Daily write cap |
-| `IG_MIN_COMMENT_DELAY_MS` | `60000` | Minimum delay between comment attempts |
-| `IG_COMMENT_DOC_ID` | unset | Optional GraphQL mutation doc_id; otherwise uses `/api/v1/media/<pk>/comments/` |
-| `IG_ORIGIN` | `https://www.instagram.com` | Override origin (used by tests/mocks) |
-
-Cache/state lives under `~/.omp/agent/cache/instagram-feed/` (`seen.json`, `audit.jsonl`, `comment-rate.json`, `tracking/`, `downloads/`). Writes are atomic.
-
-## Development / tests
+Preview a comment on a public post without logging in. This fetches the post and returns `dryRun: true` with the target, text, and any warnings.
 
 ```bash
-npm test                       # 25+ tests (live smoke + mock auth server)
-IG_TEST_OFFLINE=1 npm test     # offline only
+instagram-agent comment DhgSz2okw_E "How did you test the citations?"
 ```
 
-The suite includes a local mock Instagram HTTP server that verifies authenticated comments read/write, kill switch, rate limits, and audit behavior without touching your account. No real comment is posted by tests.
+**Reading comments and posting a comment require an Instagram session.** Store your Instagram cookies outside the repository at `~/.omp/agent/secrets/instagram-cookies.txt` or set `IG_COOKIE_FILE` to an absolute path. Supported formats include Netscape cookies.txt, a JSON object, a browser cookie export array, and a raw cookie header.
 
-## Notes and limits
+```bash
+instagram-agent health --strict
+instagram-agent comments DhgSz2okw_E --limit 10
+```
 
-- Logged-out API uses Relay `doc_id`s and `__rev` from the current Instagram web build; they can break when Instagram bumps revisions. Re-capture/update constants in `src/ig_core.mjs` when that happens.
-- Public profiles/posts only when logged out; private/age-gated content requires valid cookies.
-- This project is unaffiliated with Instagram/Meta. Use responsibly and in line with Instagram's Terms.
+Review the post and exact text before adding `--confirm` to the preview command or setting `confirm: true` in MCP. Either option sends the comment immediately if the checks pass.
+
+> [!IMPORTANT]
+> For a read-only setup, set `IG_DISABLE_WRITES=1` in the environment that starts the CLI or MCP server. Keep session cookies out of Git, chat prompts, and issue reports.
+
+## Configuration
+
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `IG_COOKIE_FILE` | [Default path](#comments) | Location of the session cookie file |
+| `IG_DISABLE_WRITES` | Unset | Set to `1` to block comment submission |
+| `IG_MAX_COMMENTS_PER_DAY` | `10` | Maximum attempts per UTC day |
+| `IG_MIN_COMMENT_DELAY_MS` | `60000` | Minimum delay between attempts in milliseconds |
+| `IG_COMMENT_DOC_ID` | Unset | Optional GraphQL mutation ID for posting comments |
+| `IG_ORIGIN` | `https://www.instagram.com` | Test server override. Use mock cookies only. |
+
+Local state lives in `~/.omp/agent/cache/instagram-feed/`. This includes `seen.json`, `tracking/`, MCP `downloads/`, and the following write controls.
+
+- Create a file named `KILL_SWITCH` in this directory to block posting across local clients.
+- `comment-rate.json` counts attempts before submission, including failed requests. Corrupt rate data blocks posting.
+- `audit.jsonl` records submitted comment text, post identifiers, and the outcome of each request.
+
+### Troubleshooting
+
+Run `instagram-agent health` to check connectivity, cookie detection, and write limits. An `authenticated` value of `true` means a session cookie was found. Instagram may still reject an expired session.
+
+If public requests fail, check `bootstrapStatus` and `graphqlError`. Instagram can restrict logged-out access or change its web endpoints. The query IDs and web revision are in [`src/ig_core.mjs`](src/ig_core.mjs).
+
+## Development
+
+```bash
+git clone https://github.com/imnatann/instagram-agent.git
+cd instagram-agent
+node bin/instagram-agent.mjs help
+npm test
+```
+
+The [tests](test/ig_test.mjs) check public posts live and simulate comment submission on a local server. To skip live checks, run `IG_TEST_OFFLINE=1 npm test` in Bash or set `$env:IG_TEST_OFFLINE = "1"` before `npm test` in PowerShell.
 
 ## License
 
-MIT
+[MIT](LICENSE) © imnatann. This project is independent of Instagram and Meta. Follow Instagram's terms and respect creators' rights when using downloaded content.

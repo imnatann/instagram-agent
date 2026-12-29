@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="304" viewBox="0 0 1280 304" role="img" aria-labelledby="title desc">
+  <title id="title">Instagram Agent</title>
+  <desc id="desc">CLI and MCP server. Three overlapping carousel slides show a sunset over a mountain lake.</desc>
+  <defs>
+    <linearGradient id="night" x2="1" y2=".25">
+      <stop stop-color="#13121d"/>
+      <stop offset=".57" stop-color="#1c152b"/>
+      <stop offset="1" stop-color="#322047"/>
+    </linearGradient>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#ff4766"/>
+      <stop offset=".43" stop-color="#ff9260"/>
+      <stop offset=".72" stop-color="#ffcd78"/>
+      <stop offset="1" stop-color="#ff6e73"/>
+    </linearGradient>
+    <linearGradient id="type" x2=".95" y2=".3">
+      <stop stop-color="#ffb967"/>
+      <stop offset="1" stop-color="#ff688c"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.3" fill="#d5b7ff" opacity=".28"/>
+    </pattern>
+    <clipPath id="frame"><rect width="206" height="222" rx="21"/></clipPath>
+    <path id="star" d="M0-14Q1-1 13 0Q1 1 0 14Q-1 1-13 0Q-1-1 0-14" fill="#fff0d3"/>
+  </defs>
+  <rect width="1280" height="304" rx="20" fill="url(#night)"/>
+  <path d="M735 0H1260Q1280 0 1280 20V284Q1280 304 1260 304H735Z" fill="url(#grid)"/>
+  <g transform="translate(67 75)">
+    <path d="M0 0L12 10 0 20M18 20H31" fill="none" stroke="#ff8f76" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="52" y="18" fill="#e3d5f4" font-family="Consolas,monospace" font-weight="bold" font-size="22" letter-spacing="3">CLI + MCP SERVER</text>
+  </g>
+  <text x="60" y="206" fill="#fffaf5" font-family="Arial,Helvetica,sans-serif" font-size="88" font-weight="bold" letter-spacing="-4">Instagram <tspan fill="url(#type)">Agent</tspan></text>
+  <g transform="translate(811 55) rotate(-14 103 102)">
+    <rect width="206" height="204" rx="21" fill="#7047d9" stroke="#b49aff" stroke-width="3"/>
+    <circle cx="47" cy="55" r="19" fill="#d6c7ff"/>
+    <path d="M0 145L61 84 121 145V203H21Q0 203 0 182Z" fill="#402591"/>
+    <path d="M0 151L61 122 121 174V203H21Q0 203 0 182Z" fill="#291d5c"/>
+  </g>
+  <g transform="translate(984 55) rotate(14 103 102)">
+    <rect width="206" height="204" rx="21" fill="#ed518d" stroke="#ffaad1" stroke-width="3"/>
+    <path d="M77 110L154 70 206 129V182Q206 203 185 203H77Z" fill="#a82a78"/>
+    <path d="M77 189L176 113 206 151V182Q206 203 185 203H77Z" fill="#621f60"/>
+    <use href="#star" x="164" y="38"/>
+  </g>
+  <g transform="translate(898 41)">
+    <rect x="-7" y="-7" width="220" height="236" rx="28" fill="#170e27"/>
+    <g clip-path="url(#frame)">
+      <rect width="206" height="222" fill="url(#sky)"/>
+      <circle cx="109" cy="90" r="62" fill="#ffcf87" opacity=".4"/>
+      <circle cx="109" cy="90" r="45" fill="#fff3bb"/>
+      <path d="M0 113L35 83 81 119 98 110 133 127 180 82 206 93V154H0Z" fill="#f65658"/>
+      <path d="M0 99L48 115 95 148H0ZM206 78L166 113 149 110 103 148H206Z" fill="#9a2a64"/>
+      <path d="M0 122L37 130 70 148H0ZM206 111L177 134 143 148H206Z" fill="#532055"/>
+      <path d="M0 148H206V222H0Z" fill="#f66a78"/>
+      <path d="M65 148H153L99 153H134L79 158H123L90 164H118L83 172H107L81 182L97 170H67L95 162H56L88 155H51Z" fill="#ffda8d"/>
+      <path d="M0 150L61 163 33 169 79 182 144 197 188 222H0Z" fill="#551f56"/>
+      <path d="M206 150L135 175 161 177 94 196 43 222H206Z" fill="#2e1945"/>
+      <path d="M0 179L43 193 66 206 96 211 119 222H0Z" fill="#221532"/>
+      <path d="M24 49Q32 47 37 53Q40 46 50 45M52 35Q57 34 61 39Q64 34 69 34" stroke="#512042" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    </g>
+    <rect width="206" height="222" rx="21" fill="none" stroke="#ffe3bc" stroke-width="3"/>
+  </g>
+  <use href="#star" x="777" y="53"/>
+  <use href="#star" x="1218" y="242"/>
+</svg>
